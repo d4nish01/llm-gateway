@@ -1,0 +1,25 @@
+{
+  "gateway_keys": ["change-me"],
+  "rate_limit_rpm": 60,
+  "cache_ttl_seconds": 3600,
+  "providers": [
+    {
+      "name": "openai",
+      "base_url": "https://api.openai.com/v1",
+      "api_key": "sk-...",
+      "priority": 0,
+      "models": {
+        "gpt-4o-mini": {"input_per_million": 0.15, "output_per_million": 0.60}
+      }
+    },
+    {
+      "name": "groq",
+      "base_url": "https://api.groq.com/openai/v1",
+      "api_key": "gsk_...",
+      "priority": 1,
+      "models": {
+        "llama-3.1-8b-instant": {"input_per_million": 0.05, "output_per_million": 0.08}
+      }
+    }
+  ]
+}
