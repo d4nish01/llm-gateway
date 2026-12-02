@@ -1,6 +1,8 @@
 import json
 
+from llm_gateway.cache import ResponseCache
 from llm_gateway.config import load_config
+from llm_gateway.ledger import Ledger
 from llm_gateway.ratelimit import RateLimiter
 
 
@@ -19,6 +21,28 @@ def test_rate_limiter_refills():
     assert rl.allow("k") is False
     clock.now += 60.0
     assert rl.allow("k") is True
+
+
+def test_cache_ttl_and_key_stability():
+    clock = FakeClock()
+    cache = ResponseCache(ttl_seconds=10, clock=clock)
+    payload = {"b": 2, "a": 1}
+    cache.put(payload, {"ok": True})
+    assert cache.get({"a": 1, "b": 2}) == {"ok": True}  # key order irrelevant
+    clock.now += 11
+    assert cache.get({"a": 1, "b": 2}) is None
+
+
+def test_ledger_aggregation(tmp_path):
+    led = Ledger(tmp_path / "l.db")
+    led.record(client_key="a", provider="p", model="m", input_tokens=100,
+               output_tokens=50, cost_usd=0.01, cached=False, status="ok", latency_ms=5)
+    led.record(client_key="a", provider="p", model="m", input_tokens=200,
+               output_tokens=50, cost_usd=0.02, cached=True, status="ok", latency_ms=0)
+    u = led.usage("a")
+    assert u == {"requests": 2, "input_tokens": 300, "output_tokens": 100,
+                 "cost_usd": 0.03}
+    led.close()
 
 
 def test_load_config(tmp_path):
