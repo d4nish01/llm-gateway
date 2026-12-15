@@ -33,6 +33,29 @@ def test_cache_ttl_and_key_stability():
     assert cache.get({"a": 1, "b": 2}) is None
 
 
+def test_cache_stays_bounded_when_full():
+    clock = FakeClock()
+    cache = ResponseCache(ttl_seconds=10, max_entries=3, clock=clock)
+    for i in range(10):
+        cache.put({"i": i}, {"ok": i})
+        clock.now += 1
+    assert len(cache) == 3
+    # the newest entries are the ones that survive
+    assert cache.get({"i": 9}) == {"ok": 9}
+    assert cache.get({"i": 0}) is None
+
+
+def test_cache_purges_expired_before_evicting_live_entries():
+    clock = FakeClock()
+    cache = ResponseCache(ttl_seconds=10, max_entries=2, clock=clock)
+    cache.put({"i": 0}, {"ok": 0})
+    clock.now += 11  # the first entry is stale by the time the cache fills
+    cache.put({"i": 1}, {"ok": 1})
+    cache.put({"i": 2}, {"ok": 2})
+    assert cache.get({"i": 1}) == {"ok": 1}
+    assert cache.get({"i": 2}) == {"ok": 2}
+
+
 def test_ledger_aggregation(tmp_path):
     led = Ledger(tmp_path / "l.db")
     led.record(client_key="a", provider="p", model="m", input_tokens=100,
